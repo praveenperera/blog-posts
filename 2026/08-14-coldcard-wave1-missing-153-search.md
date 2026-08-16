@@ -116,31 +116,21 @@ The alternative sequences produced real, historically funded wallets and reprodu
 
 ## 12-word seeds
 
-The recovered Wave 1 seeds are 24-word mnemonics. That is the Coldcard default. Mk3 firmware 5.0.3, released on May 4, 2022, added a 12-word item to the New Seed Words menu. The earlier Mk3 5.0.1 build still made only 24-word seeds. The Mk3 5.0.3 path still uses the same weak generator.
+The recovered Wave 1 seeds are 24-word mnemonics, the Coldcard default. Mk3 firmware 5.0.3, released on May 4, 2022, added a 12-word option. It still uses the same weak generator: 32 random bytes, one SHA-256, then the first 16 digest bytes as an English 12-word mnemonic. A 24-word seed cannot be shortened into this candidate.
 
-The firmware takes 32 weak random bytes, hashes them once, and uses only the first 16 digest bytes as BIP39 entropy. The result is an English 12-word mnemonic. A 24-word seed cannot be shortened into this candidate. I had to generate the 12-word path directly.
+I searched native-SegWit account-zero receive indexes 0–25 for keypad counts 8–55 and pad groups 14–76, with no added dice and an empty passphrase. That is the same box that produced most of the recovered Wave 1 wallets. One search tested 198,180,864 seeds against the funded native-SegWit snapshot from block 960182. A follow-up used the exact ordered v5 setup sequence and tested another 198,180,864.
 
-I searched native-SegWit account-zero receive indexes 0–25 for keypad counts 8–55 and pad groups 14–76, with no added dice and an empty passphrase. That range covers the pad groups and keypad counts that produced the recovered Wave 1 wallets. The search tested 198,180,864 possible seeds against the funded native-SegWit snapshot from block 960182.
+Both found no funded address and none of the 149 unresolved native-SegWit sources. The four wrapped-SegWit sources were outside this search. Forty-four of the 153 were first funded on or before the 5.0.3 release, so they cannot come from a native 12-word generation after that date.
 
-A follow-up used the exact ordered v5 setup sequence for those same keypad counts, pad groups, and wallet path. It tested another 198,180,864 possible seeds.
-
-Both searches found no funded address. None of the 149 unresolved native-SegWit sources appeared. The four wrapped-SegWit sources were outside this search.
-
-Forty-four of the 153 were first funded on or before the 5.0.3 release. Those addresses cannot come from a native 12-word generation after that date. The other 109 were first funded later, which does not prove that their seeds were created later. The completed 12-word searches still found none of them.
-
-A native Mk3 5.0.3 12-word wallet on the usual first-account receive path is now an unlikely general explanation. The result does not close 12-word generation on other accounts, change addresses, wrapped SegWit, added dice, or other firmware.
+This search covers the usual first-account receive path, not every 12-word variant. If a large share of the 153 were 12-word wallets on this path, the snapshot should have returned at least one or two matches. It returned none. Other accounts, change addresses, wrapped SegWit, added dice, and other firmware remain untested.
 
 ## Paper wallets
 
-Coldcard can also emit a paper wallet as a raw secp256k1 private key. That path does not create a BIP39 mnemonic or a BIP32 root. A seed search cannot find this key class.
+Coldcard can also emit a paper wallet as a raw secp256k1 private key. That path does not create a BIP39 mnemonic, so a seed search cannot find it. The firmware takes 32 bytes from the same weak generator and uses them as a private key.
 
-The firmware takes 32 bytes from the same weak generator and uses them as a private key. If the value is not a valid curve scalar, it takes another 32 bytes. Each later paper-wallet generation in the same session continues from that generator state.
+When Wave 1 spent the 153 sources, each transaction revealed the compressed public key. I compared the first four paper-wallet generations from one session with those 153 keys, for keypad counts 8–55 and pad groups 14–76. The search tested 792,723,456 private keys. None matched.
 
-When Wave 1 spent the 153 sources, each transaction revealed the compressed public key. I compared every tested paper-wallet key with those 153 public keys. Direct public-key comparison covers both the 149 native-SegWit sources and the four wrapped-SegWit sources.
-
-I searched the first four valid paper-wallet keys from one session, for keypad counts 8–55 and pad groups 14–76, with a zero clock state. The search tested 792,723,456 private keys. None matched.
-
-The first four paper-wallet keys from that device box do not explain the 153. The result does not close a fifth or later generation, a paper wallet created after other setup operations, other keypad counts, other pad groups, or a nonzero clock state.
+If any of the 153 were one of those four generations, the search would have matched. It did not check the funded snapshot, so it cannot say whether this box funded other paper-wallet addresses, including wallets later taken in other waves. Later generations and other setup sequences remain untested.
 
 ## Added dice rolls
 
@@ -255,6 +245,7 @@ These are not equally likely, and most do not have a natural endpoint.
 | Another affected firmware release or Coldcard device model | The current 24-word model explains 1,042 Wave 1 sources across all three branches. The tested Mk3 5.0.3 12-word path found no funded address. Other tested device sequences found affected wallets but did not enter the unresolved set. | Each one needs its own source review, device sequence, and seed generator before it can be searched. |
 | Mk3 5.0.3 12-word wallets on other paths | The completed 12-word searches used the same pad groups and keypad counts that produced Wave 1. Both found no funded native-SegWit address and none of the 149 unresolved native sources. | Other accounts, change addresses, wrapped SegWit, added dice, and other firmware each repeat the seed search. |
 | Later paper-wallet generations or other paper-wallet sessions | The first four generations in that device box matched none of the 153 revealed public keys. | Each later generation, and each other setup sequence before paper-wallet generation, multiplies the search. |
+| Paper-wallet keys against the funded snapshot | The 153-key search cannot show whether this box produced other funded paper wallets. A funded hit outside Wave 1, especially one later swept, would still be useful. | I have not yet run that search. |
 | Passphrases outside the tested lists, nonstandard paths, or an unknown root mnemonic | The attacker left 74 easy, funded one-word passphrase addresses untouched while taking empty-passphrase wallets from the same seeds. A wider test of 83,035 common passphrases found 97 funded addresses, but none from Wave 1. | An exhaustive two-word BIP39 search requires about 4.25 billion PBKDF2 checks. Three words require about 8.7 trillion, arbitrary strings have no limit, and unknown mnemonics add the full seed search. |
 | An imported seed or another seed-generation method | A securely generated imported seed is not exposed by the Coldcard RNG flaw. The tested paper-wallet keys also failed to match. This would require a second way for the attacker to learn the seeds, and I have no evidence of one. | There is no finite search until another weak generator, leak, or source of seed data is identified. |
 | An input or search method that the reconstruction does not model | This is the exception: I think it is now the leading possibility. The tested methods keep finding real affected wallets, but all stop at the same 153 before transaction creation. | I cannot search it until I can identify the missing input or turn the method into a concrete candidate generator. |
@@ -273,7 +264,7 @@ The 153 remain unresolved. I will update this post as I try more paths.
 
 ## Edit history
 
-**August 16, 2026:** I added the completed Mk3 5.0.3 12-word searches and the paper-wallet raw-key search. The 12-word path found no funded address. The first four paper-wallet generations matched none of the 153 revealed public keys.
+**August 16, 2026:** I added the completed Mk3 5.0.3 12-word searches and the paper-wallet raw-key search. The 12-word path found no funded address. The first four paper-wallet generations matched none of the 153 revealed public keys. I also noted that both searches cover the same device box that produced most of Wave 1, not every 12-word or paper-wallet variant.
 
 **August 14, 2026:** I added the completed common-passphrase search. It checked 83,035 passphrases against all 1,014 recovered mnemonics and found 97 funded addresses. None was part of Wave 1.
 
