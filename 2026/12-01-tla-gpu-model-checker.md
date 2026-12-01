@@ -81,7 +81,7 @@ Each type becomes a fixed-width field:
 - **Finite sets** become bitsets over every value the set could contain.
 - **Sequences** need a length bound such as `Len(s) <= k` and become a length field plus `k` packed elements.
 
-The generator then packs those fields first-fit into an array of `u64` words. For PaxosCommit with two resource managers, `Message` has 144 members, so `msgs` is a 144-bit set and the whole state is three words. The generator writes the layout at the top of each model file:
+The generator then packs those fields first-fit decreasing into an array of `u64` words. For PaxosCommit with two resource managers, `Message` has 144 members, so `msgs` is a 144-bit set and the whole state is three words. The generator writes the layout at the top of each model file:
 
 ```text
 Layout, 3 words:
@@ -213,7 +213,7 @@ The model file is ordinary `no_std` Rust that the host crate and the kernel crat
 
 The GPU checker keeps the visited set and the frontier in GPU memory, which makes VRAM the size limit.
 
-The default visited set is an open-addressed table of 8-byte slots. States that pack into fewer than 64 bits are stored as their own key, so they can't collide. Multi-word states store a 64-bit fingerprint, as TLC does, so a hash collision could hide a state. PaxosCommit RM = 3 used a 1.8-billion-slot table (14.4 GB, 75% full at the end) and two 150-million-state frontier buffers of 40-byte states (12 GB), or 26.4 GB of the card's 32 GB.
+The default visited set is an open-addressed table of 8-byte slots. States that pack into fewer than 64 bits are hashed through an invertible 64-bit mixer seeded with bit 63 set, so the fingerprint is a bijection that never collides and never maps a reachable state to `0` (the empty-slot marker). Multi-word states store a 64-bit fingerprint, as TLC does, so a hash collision could hide a state. PaxosCommit RM = 3 used a 1.8-billion-slot table (14.4 GB, 75% full at the end) and two 150-million-state frontier buffers of 40-byte states (12 GB), or 26.4 GB of the card's 32 GB.
 
 For larger runs there is a compact table of 64-byte buckets. Part of each fingerprint selects the bucket, and the bucket stores the rest as a remainder plus 4 placement bits, 40 bits per entry at 2^28 buckets or more. At 0.9 load that is 5.93 bytes per state, or 12.6 GB for 2.13 billion states. Each BFS level is expanded first, then filtered against the set and inserted, so inserts don't need locks.
 
