@@ -249,6 +249,7 @@ I also checked the GPU path on a different architecture, an NVIDIA L40S, with PT
 
 These are the limits that matter if you want to try it on your own spec:
 
+- **Compile time and code size.** Because the generator currently unrolls quantifiers and runtime set operations into straight-line Rust, you pay a compile step whenever you edit the spec or change `.cfg` constants. For a large run like `PaxosCommit` RM = 3 (1.8 MB of generated Rust), compiling is a small fraction of TLC's 4 h 40 min runtime, so end-to-end is still much faster. On small specs (where TLC finishes in seconds) or combinatorial specs that unroll into huge Rust files, compiling can take longer than just running TLC: `SimplifiedFastPaxos/FastPaxos.cfg` generated 13.6 MB of Rust that didn't finish `rustc` in 40 minutes (or PTX compilation in 2 hours), even though TLC checks its 25,617 states in 20 seconds. Emitting tight loops over bitsets instead of unrolling large set operations would fix most of that blowup, and hasn't been built yet.
 - **Safety only.** It checks invariants and `[]P` properties. Liveness, fairness, and action properties are refused unless you pass `--skip-liveness`, which skips them. `VIEW` is refused.
 - **No SANY front end.** Each variable needs a type from a `TypeOK`-style invariant or from its `Init` values. Specs that tla-mc's parser can't read, such as ones using parameterized `INSTANCE`, are refused.
 - **Memory.** The visited set and frontier must fit in GPU memory, or in RAM for the CPU checker. There is no spill to host memory or disk yet.
