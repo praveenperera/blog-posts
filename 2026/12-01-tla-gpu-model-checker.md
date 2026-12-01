@@ -1,5 +1,5 @@
 ---
-title: "Model Checking TLA+ on a GPU: 1.36 Billion PaxosCommit States in 3.65 Seconds"
+title: "4,600× Faster TLA+ Model Checking on a GPU: PaxosCommit in 3.65 Seconds"
 author: Praveen Perera
 tags: tla+, formal-methods, model-checking, gpu, cuda, rust
 description: How compiling a TLA+ spec into a flat, bit-packed no_std Rust state machine took PaxosCommit from 4 hours 40 minutes in TLC to 3.65 seconds on an RTX 5090, with TLC's exact state counts
