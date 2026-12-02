@@ -46,7 +46,7 @@ At a high level, TLC runs breadth-first search. It computes the starting states,
 
 The graph search itself is cheap. Almost all the time goes into evaluating the spec. TLC interprets TLA+ over dynamically typed values, where any variable can hold a nested mix of sets, records, functions, and sequences. That flexibility lets TLC check almost any spec you write without asking for types. On EWD998 with N = 4, a Java Flight Recorder profile of TLC on 24 workers showed 76% of samples in computing next states and 22% in hashing and checking the seen-states set. The state queue was 0.4%.
 
-[tla-mc][2] compiles TLA+ to Rust, which gets rid of the interpreter. It's much faster than TLC: 76.7 s against 401.5 s on EWD998 N = 4, and 36.3 s against 101 s on PaxosCommit with four acceptors. [everystate][10], a Rust TLA+ checker that runs directly with no compile step (and ships on npm with no Java needed), beats TLC too: 88.3 s against 101 s on PaxosCommit with four acceptors. Both still keep a dynamic value representation so they can run general TLA+, and that sets their speed ceiling.
+[tla-mc][2] compiles TLA+ to Rust, which gets rid of the interpreter. It's much faster than TLC: 76.7 s against 401.5 s on EWD998 N = 4, and 36.3 s against 101 s on PaxosCommit with four acceptors. [everystate][10], a Rust TLA+ checker that runs directly with no compile step (and ships on npm with no Java needed), beats TLC too: 280.2 s against 401.5 s on EWD998 N = 4, and 88.3 s against 101 s on PaxosCommit with four acceptors. Both still keep a dynamic value representation so they can run general TLA+, and that sets their speed ceiling.
 
 I profiled tla-mc and warpspec on PaxosCommit with RM = 2 (the `tlaplus/Examples` config, 1,321,761 distinct states) on a single thread. tla-mc took 26.9 s, everystate 0.4.6 took 25.8 s, and warpspec's generated CPU code took about 0.5 s. Under callgrind, tla-mc ran 424.0 billion instructions to the generated code's 4.82 billion, about 27,800 instructions per next state versus 284.
 
@@ -165,10 +165,11 @@ I also timed [everystate][10] 0.4.6 (`-workers 24`, wall time) on this same 24-c
 
 | Model | Distinct states | everystate (24w) | warpspec CPU (24t) | warpspec RTX 5090 |
 | ----- | --------------: | ---------------: | -----------------: | ----------------: |
+| EWD998, N = 4 | 248,006,200 | 280.2 s (11.8 GiB) | 5.93 s (47×) | 0.121 s (2,316×) |
 | PaxosCommit, RM = 2, 4 acceptors | 21,180,165 | 88.3 s (22.9 GiB) | 0.717 s (123×) | 0.018 s (4,900×) |
 | LamportMutex, N = 4, maxClock = 4 | 37,706,250 | 46.6 s (4.4 GiB) | 0.858 s (54×) | 0.0345 s (1,350×) |
 
-Because everystate keeps its multi-worker fingerprints and shared values in memory (40 to 65 bytes per distinct state, plus shared values, which hit 22.9 GiB on 21.2M-state PaxosCommit), the billion-state PaxosCommit RM = 3 run doesn't fit in this machine's 56 GB of RAM. On models that do fit, compiling down to flat integers puts warpspec 54× to 123× ahead on the same 24 CPU cores and 1,350× to 4,900× ahead on the RTX 5090 (the LamportMutex maxClock = 4 warpspec times above are from the hand-written model in the next section; the generated layout is smaller and faster).
+Because everystate keeps its multi-worker fingerprints and shared values in memory (40 to 65 bytes per distinct state, plus shared values, which hit 22.9 GiB on 21.2M-state PaxosCommit and crossed 30 GiB partway through 562M-state LamportMutex), the larger runs don't fit comfortably in this machine's 56 GB of RAM. On models that do fit, compiling down to flat integers puts warpspec 47× to 123× ahead on the same 24 CPU cores and 1,350× to 4,900× ahead on the RTX 5090 (the LamportMutex maxClock = 4 warpspec times above are from the hand-written model in the next section; the generated layout is smaller and faster).
 
 ## Why the obvious GPU kernel was slow
 
