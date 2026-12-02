@@ -5,9 +5,9 @@ tags: tla+, formal-methods, model-checking, gpu, cuda, rust
 description: How compiling a TLA+ spec into fixed-size, bit-packed Rust took PaxosCommit from 4 hours 40 minutes in TLC to 3.65 seconds on an RTX 5090, with TLC's exact state counts
 ---
 
-I've been looking for workloads outside AI where a single desktop GPU makes a real difference, and TLA+ model checking stood out. Checking a distributed protocol spec means exploring millions or billions of reachable states, and most of that work is parallel. I built [warpspec][1] to test whether putting it on a GPU actually works. It compiles a TLA+ spec and its TLC config into a fixed-size, bit-packed `no_std` Rust state machine, then searches the state graph on an NVIDIA GPU or across every core of a CPU. Both run the exact same generated code, print TLC-format counterexample traces when something fails, and on the CPU check temporal liveness and fairness too. It's Apache-2.0 licensed.
+I've been looking for workloads outside AI where a single desktop GPU makes a real difference, and TLA+ model checking stood out. Checking a distributed protocol spec means exploring millions or billions of reachable states, and most of that work is parallel. I built [warpspec][1] to test whether putting it on a GPU actually works. It compiles a TLA+ spec and its TLC config into a fixed-size, bit-packed `no_std` Rust state machine, then searches the state graph on an NVIDIA GPU or across every core of a CPU. Both run the exact same generated code, print TLC-format counterexample traces on safety or deadlock failures, and on the CPU check temporal liveness and fairness too. It's Apache-2.0 licensed.
 
-My rule from the start was that speed doesn't count unless the answers match TLC. For every model TLC finished, warpspec reports the exact same number of distinct states, generated states, and search depth.
+My rule from the start was that speed doesn't count unless the answers match TLC. For every model both checkers finished, warpspec reports the exact same number of distinct states, generated states, and search depth.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-speedup-dark.svg">
@@ -272,13 +272,13 @@ The PTX for the RTX 50 series is committed to the repo, so building and running 
 
 The GPU checker keeps both the seen-states table and the current and next frontiers in GPU memory, so VRAM is the hard limit.
 
-The default table is a flat array of 8-byte slots. When a state packs into fewer than 64 bits, warpspec scrambles it with a reversible 64-bit hash and sets the top bit so it can never equal `0` (the empty-slot marker). Because the hash is reversible, two different states can never collide. Larger states store a 64-bit fingerprint, just like TLC, so a hash collision could theoretically hide a state. PaxosCommit RM = 3 used a 1.8-billion-slot table (14.4 GB, 75% full at the end) plus two 150-million-state frontier buffers of 40-byte states (12 GB), or 26.4 GB of the RTX 5090's 32 GB.
+The default table is a flat array of 8-byte slots. When a state packs into fewer than 64 bits (bit 63 is 0), warpspec XORs it with a fixed seed whose top bit is 1 before running `splitmix64`'s reversible mixer, so the output is a bijection that can never equal `0` (the empty-slot marker). Because the mixer is reversible, two different states can never collide. Larger states store a 64-bit fingerprint, just like TLC, so a hash collision could theoretically hide a state. PaxosCommit RM = 3 used a 1.8-billion-slot table (14.4 GB, 75% full at the end) plus two 150-million-state frontier buffers of 40-byte states (12 GB), or 26.4 GB of the RTX 5090's 32 GB.
 
-For larger runs, there's a compact table made of 64-byte buckets. Part of each fingerprint picks the bucket, and the bucket stores the remaining bits plus 4 bits of bookkeeping for collisions, 40 bits per entry at 2^28 buckets or more. At 90% full, that comes out to 5.93 bytes per state, or 12.6 GB for 2.13 billion states. Each BFS level expands all next states first, then filters and inserts them in a separate pass, so inserts don't need locks.
+For larger runs, there's a compact table made of 64-byte buckets. Part of each fingerprint picks the bucket, and the bucket stores the remaining bits plus 4 bits of bookkeeping for collisions — 41 bits per entry in the 2.13-billion-state run (40 bits at 2^28 buckets or more). At 90% full, that comes out to 5.93 bytes per state, or 12.6 GB for the visited table (~23.4 GB total with the level table and frontier buffers). Each BFS level expands all next states first, then filters and inserts them in a separate pass, so inserts don't need locks.
 
 That's how the `EWD998, pending ≤ 5` row fits: 2,127,805,446 distinct states and 23.8 billion generated in 3.91 s on one RTX 5090. I didn't run TLC on that config; its counts match my hand-written GPU model of the same spec. With tighter bounds (1,566,720,292 states), it matches TLC exactly, and TLC took 51 minutes 23 seconds.
 
-The KeyValueStore row uses TLC's `SYMMETRY` option. When a spec has interchangeable participants, swapping their IDs produces an equivalent state. warpspec generates all valid permutations of those IDs, just like TLC, and hashes only the smallest equivalent version, so symmetric states collapse into one. `MCKVSSafetyLarge` is symmetric over three transaction IDs (six equivalent versions per state), and its whole state fits in one 64-bit integer. It finished with 594,616,815 distinct states, 13,385,471,536 generated, and depth 30 in 3.93 s.
+The KeyValueStore row uses TLC's `SYMMETRY` option. When a spec has interchangeable participants, swapping their IDs produces an equivalent state. warpspec generates all valid permutations of those IDs, just like TLC, and hashes only the smallest equivalent version, so symmetric states collapse into one. `MCKVSSafetyLarge` is symmetric over three transaction IDs (up to six equivalent versions per state), and its whole state fits in one 64-bit integer. It finished with 594,616,815 distinct states, 13,385,471,536 generated, and depth 30 in 3.93 s.
 
 `tlaplus/Examples` records a passing 7 hour 16 minute TLC run of `MCKVSSafetyLarge` without state counts, so these counts were verified by repeated GPU runs that agree, including on a different GPU generation. The same spec matches TLC exactly on `MCKVSSafetySmall` and `MCKVSSafetyMedium`, which uses the same symmetry over two transaction IDs.
 
@@ -312,7 +312,7 @@ PaxosCommit was my held-out test. I built the generator without looking at it, t
 
 The sweep also caught subtle bugs that smaller models missed. One change gave `AllocatorImplementation` the right distinct count, 17,701, but 56,566 generated states at depth 25 where TLC reports 64,414 at depth 16. Transitions were quietly getting lost while every other test passed. I backed it out and refused the model until a proper fix matched TLC exactly.
 
-I also verified the GPU path on an NVIDIA L40S with PTX built for that card (with unchanged PTX). All 104 `tlaplus/Examples` configs under 250 KB of generated Rust, 35 regression specs under that size, and all 21 benchmark configs (with both kernel shapes) matched the CPU and TLC results, and `compute-sanitizer` memcheck came back clean on all 20 runs it covers.
+I also verified the GPU path on an NVIDIA L40S with PTX built for that card. All 104 `tlaplus/Examples` configs under 250 KB of generated Rust, 35 regression specs under that size, and all 21 benchmark configs (with both kernel shapes) matched the CPU and TLC results, and `compute-sanitizer` memcheck came back clean on all 20 runs it covers.
 
 ## Limitations
 
@@ -326,7 +326,7 @@ Here are the limits that matter if you want to try warpspec on your own spec:
 
 The 39 refused configs in `tlaplus/Examples` show where the generator still draws the line. Most are variables whose type or function domain can't be pinned down at compile time, `VIEW`, infinite sets (`Seq(S)`, `Int`), TLC-specific extensions like `POSTCONDITION`, or recursion on runtime values, not specs whose states can't pack flat.
 
-Every one of those stops generation with an error naming the unsupported construct. If warpspec isn't sure it can match TLC, it refuses the spec instead of guessing. The same rule holds at runtime: a value outside its bit range, a full hash table, or a full frontier stops the run, and nothing is silently dropped.
+Every one of those stops generation with an error naming the unsupported construct (or hits the 120 s generator timeout). If warpspec isn't sure it can match TLC, it refuses the spec instead of guessing. The same rule holds at runtime: a value outside its bit range, a full hash table, or a full frontier stops the run, and nothing is silently dropped.
 
 Generating model-specific GPU code isn't a new idea. GPUexplore 3.0 (Wijs and Osama, SPIN 2023) generates CUDA code per model from SLCO, which describes sets of finite-state machines over variables. It writes one next-state function per state machine, stores states in a compressed tree database on the GPU, and checks deadlocks on BEEM models against Spin and LTSmin. TLA+ is harder to split up that way: it has sets, functions, sequences, quantifiers, `CHOOSE`, and recursion, with no process boundaries to divide the work along, and users who expect TLC's exact counts. I haven't found another GPU model checker for TLA+.
 
@@ -334,7 +334,7 @@ TLC is still the reference. It accepts the full TLA+ language without needing a 
 
 ## Trying it
 
-The CPU checker works on Linux (x86_64 and arm64) and macOS (Apple silicon), no GPU needed. Each check compiles the spec to native code under the hood, so you'll need a Rust toolchain (1.88 or newer) and a C compiler.
+The CPU checker works on Linux (x86_64 and arm64) and macOS (Apple silicon), no GPU needed. Each check compiles the spec to native code under the hood, so you'll need a Rust toolchain (1.89 or newer) and a C compiler.
 
 Run it directly with `npx`, install it globally with `npm`, or use the standalone installer:
 
@@ -358,7 +358,7 @@ Model checking completed. No error has been found.
 The depth of the complete state graph search is 61.
 ```
 
-By default, `warpspec check` uses the GPU if you have an NVIDIA card (driver for CUDA 12.8 or newer) and `cuda-oxide` installed (`cargo xtask build install-oxide`), and falls back to all CPU cores otherwise. You can also pass `--gpu` or `--cpu` explicitly, or run the prebuilt benchmark models straight from a checkout:
+By default, `warpspec check` uses the GPU if you have an NVIDIA card (driver for CUDA 12.8 or newer) and `cuda-oxide` installed (`cargo xtask build install-oxide`), and falls back to all CPU cores otherwise. You can also pass `--gpu` or `--cpu` explicitly, or run the prebuilt benchmark models straight from a checkout (the committed PTX targets RTX 50-series / `sm_120`; rebuild PTX for other GPUs):
 
 ```bash
 git clone https://github.com/praveenperera/warpspec && cd warpspec
