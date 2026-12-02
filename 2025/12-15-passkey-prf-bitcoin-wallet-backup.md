@@ -36,7 +36,7 @@ Before starting work on Cove's backup, I looked at a few existing iCloud backup 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/solution-comparison-dark.svg">
-  <img src="../images/posts/solution-comparison-light.svg" alt="Comparison table of Bitcoin wallet backup solutions showing Phoenix, Kraken, Bull Bitcoin, and CSPP">
+  <img src="../images/posts/solution-comparison-light.svg" alt="Bitcoin wallet backup options compared on end-to-end encryption, cross-platform support, multi-wallet support and needing no server. Phoenix is partial, no, yes, yes; Kraken yes, no, no, yes; Bull Bitcoin yes, yes, yes, no; CSPP, this proposal, meets all four.">
 </picture>
 
 ### Phoenix Wallet
@@ -112,7 +112,7 @@ At this point, the user has no cloud backup, just their seed words as the only r
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/passkey-prf-architecture-dark.svg">
-  <img src="../images/posts/passkey-prf-architecture-light.svg" alt="Architecture diagram showing local setup, cloud backup, and restore flows">
+  <img src="../images/posts/passkey-prf-architecture-light.svg" alt="The passkey PRF backup flow in three phases. Local setup: a random 32-byte master key is stored in Keychain or Keystore and derives a key that encrypts the seed. Cloud backup: a passkey and a random salt give a PRF key that encrypts the master key for upload to any cloud. Restore on a new device: the same steps run in reverse.">
 </picture>
 
 When the user enables cloud backup:
@@ -168,7 +168,7 @@ Cloud backup is opt-in. Users can start with local-only storage and enable or di
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/key-hierarchy-dark.svg">
-  <img src="../images/posts/key-hierarchy-light.svg" alt="Diagram showing master key derivation to critical and sensitive data keys">
+  <img src="../images/posts/key-hierarchy-light.svg" alt="A random 32-byte master key, stored locally, derives a critical data key with HKDF info cspp:v1:critical for seeds, descriptors and private keys, and a sensitive data key with HKDF info cspp:v1:sensitive for extended public keys, wallet metadata and labels. Only the master key is stored; derived keys are computed on demand.">
 </picture>
 
 From the master key, we derive two keys using HKDF with domain separation:

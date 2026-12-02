@@ -108,7 +108,7 @@ The guard intended to stop such a build used `#ifndef`:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-rng-routing-dark.svg">
-  <img src="../images/posts/coldcard-rng-routing-light.svg" alt="The intended Coldcard hardware RNG route compared with the actual MicroPython Yasmarang fallback route">
+  <img src="../images/posts/coldcard-rng-routing-light.svg" alt="The seed request runs from generate_seed → ngu.random.bytes(32) to libngu's extern rng_get(), which forks: the intended route reaches the STM32 hardware TRNG, but the release build linked the MicroPython Yasmarang fallback (UID ⊕ SysTick, zero RTC state) because #define MICROPY_HW_ENABLE_RNG (0) existed and #ifndef did not stop the build.">
 </picture>
 
 The fallback used Yasmarang, a small non-cryptographic PRNG. On a cold-start Mk3, its first state reduces to:
@@ -130,7 +130,7 @@ My firmware analysis was a source-code trace. I followed the seed request throug
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-proof-chain-dark.svg">
-  <img src="../images/posts/coldcard-proof-chain-light.svg" alt="Source analysis, Instagibbs' Mk3 test, and reconstructed Wave 1 addresses confirm the weak RNG path">
+  <img src="../images/posts/coldcard-proof-chain-light.svg" alt="A source trace (Coldcard → libngu → MicroPython, where the build selects the software rng_get() fallback) and Instagibbs' Mk3 test both point to one on-chain result: 328 reconstructed seeds explain 1,042 Wave 1 sources, with 949.70395260 BTC matched through independent public-key derivation.">
 </picture>
 
 ### Source and build configuration
@@ -170,7 +170,7 @@ Only three of those 853 findings have a high word of 75.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-uid-pad-range-dark.svg">
-  <img src="../images/posts/coldcard-uid-pad-range-light.svg" alt="UID and SysTick combine into one XOR pad whose observed high words run from 15 through 75">
+  <img src="../images/posts/coldcard-uid-pad-range-light.svg" alt="Every observed pad high word lies from 15 through 75; UID[0] and SysTick combine by XOR into one 32-bit pad. Columns show the 853 public campaign findings by band (152, 250, 172, 232, 47); the Wave 1 maximum is 74, 3 findings sit at 75, and the bounded XOR image holds 90 × 65,536 = 5,898,240 unique pads ≈ 2^22.49.">
 </picture>
 
 I chose 90 as a working upper bound when I built the first search. I did not yet have enough recovered wallets to know that the observed pad high words would stop at 75. The 90 in the calculation describes that original search range, while 15–75 describes what the later matches showed.
@@ -228,7 +228,7 @@ That process produced 1,195 source transactions that I can trace and verify. All
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-wave1-branches-dark.svg">
-  <img src="../images/posts/coldcard-wave1-branches-light.svg" alt="Three Wave 1 branches totaling 1,195 traceable source addresses, 2,350 inputs, and 1,082.65318922 BTC">
+  <img src="../images/posts/coldcard-wave1-branches-light.svg" alt="One builder, three branches: the traceable 1,082.65318922 BTC (1,195 sources, 2,350 inputs) splits into Original 500 (594.51379184 BTC, 500 sources, 1,324 inputs, call counts 8–19), Holding 2 (398.50704687 BTC, 491, 728, 20–39) and Holding 3 (89.63235051 BTC, 204, 298, 40–48 and 52).">
 </picture>
 
 | Branch               | Source addresses |    Inputs |          Input BTC |
@@ -266,7 +266,7 @@ After I shared a draft of this article, [orangesurf](https://x.com/orangesurf) p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-first-seen-queues-dark.svg">
-  <img src="../images/posts/coldcard-first-seen-queues-light.svg" alt="Four value-sorted Wave 1 transaction jobs reconstructed from first-seen records">
+  <img src="../images/posts/coldcard-first-seen-queues-light.svg" alt="Four Wave 1 broadcast jobs on a 9:00–9:50 PM EDT time scale: Holding 3's 104 lower-value and 100 higher-value sweeps, Holding 2's 491 sweeps and the Original 500 sweeps, each broadcast from higher-value to lower-value sources.">
 </picture>
 
 The attacker broadcast four separate jobs, and each job ran from higher-value source addresses to lower-value ones. Holding 3 was split again: 104 lower-value sources went to one collector, then 100 higher-value sources went to another 147 seconds later. This explains the extra Holding 3 collector. Its sources were divided by value before they were broadcast.
@@ -294,7 +294,7 @@ The table shows how much of each Wave 1 branch can be traced to reconstructed wa
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-wave1-coverage-dark.svg">
-  <img src="../images/posts/coldcard-wave1-coverage-light.svg" alt="Recovered and unresolved Wave 1 source addresses and bitcoin value by branch">
+  <img src="../images/posts/coldcard-wave1-coverage-light.svg" alt="153 of 1,195 traceable Wave 1 source addresses remain unresolved. Bars split each branch into recovered and unresolved sources: Original 500 476 of 500, Holding 2 415 of 491, Holding 3 151 of 204; recovered sources hold 949.70395260 BTC (87.72% of Wave 1 value) and unresolved sources hold 132.94923662 BTC.">
 </picture>
 
 The 1,042 matched source transactions map to 328 seeds. The median is two transactions per seed, and the maximum is 58. Half of the recovered seeds map to two or more source transactions.
@@ -313,7 +313,7 @@ This section depends on the search-shape assumption above. If the final 153 used
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-rng-search-shape-dark.svg">
-  <img src="../images/posts/coldcard-rng-search-shape-light.svg" alt="Conditional reconstruction of the Wave 1 RNG search, from a model with no added dice through scan-count batches and standard Bitcoin address paths">
+  <img src="../images/posts/coldcard-rng-search-shape-light.svg" alt="Current reconstruction of the Wave 1 search: a narrow device state (canonical pad range, zero initial RTC, no added dice) feeds scan-session ranges 8–19 Original 500 (swept last), 20–39 Holding 2 (swept second) and 40–48 and 52 Holding 3 (swept first), then standard Bitcoin paths. Added rolls 1–2, scan counts 53–100 and pad high words above 74 were not observed in recovered Wave 1.">
 </picture>
 
 ### No added dice in the recovered Wave 1 set
@@ -372,7 +372,7 @@ Wave 1 looks like an address-record operation, not a wallet-aware sweep.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-attacker-pipeline-dark.svg">
-  <img src="../images/posts/coldcard-attacker-pipeline-light.svg" alt="Inferred attacker pipeline from weak seed candidates to ranked address records, UTXO lookup, and one sweep per source address">
+  <img src="../images/posts/coldcard-attacker-pipeline-light.svg" alt="Six stages run from weak seeds, child keys and an address index (inferred) through a ranked queue with a 500-record cap and a UTXO page of the newest 200 (chain shape) to one sweep per source address (confirmed); the 500-address clue is an exact cap with descending value and a floor near 0.15 BTC, and the 200-UTXO clue is the newest 200 spent with the oldest 25 left behind.">
 </picture>
 
 A likely pipeline is:
@@ -388,7 +388,7 @@ One source address provides a stronger API clue. It had 225 live UTXOs. The swee
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-utxo-page-cutoff-dark.svg">
-  <img src="../images/posts/coldcard-utxo-page-cutoff-light.svg" alt="The sweep spent the newest 200 of 225 UTXOs and left 25 on a second page, including one worth 0.16083170 BTC">
+  <img src="../images/posts/coldcard-utxo-page-cutoff-light.svg" alt="225 UTXOs at one source address, newest first, one tick each: the sweep spent page 1's 200 records and left page 2's 25, including one worth 0.16083170 BTC.">
 </picture>
 
 This is a fingerprint, not provider attribution. Other software can copy the same defaults, and a custom index can return the same shape. The spend is consistent with a failure to process a second page from a reverse-chronological 200-record result.
@@ -409,7 +409,7 @@ Block security engineer Clay Garrett later [reported that an unnamed blockchain-
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-seed-address-units-dark.svg">
-  <img src="../images/posts/coldcard-seed-address-units-light.svg" alt="One seed can derive many source addresses, while Wave 1 used one sweep transaction for each source address">
+  <img src="../images/posts/coldcard-seed-address-units-light.svg" alt="One seed (median 2, maximum 58 source addresses) fans out to separate addresses, and each address gets its own sweep; Wave 1 totals 328 seeds, 1,042 of 1,195 sources, 2,350 inputs and 1,195 sweep transactions.">
 </picture>
 
 I also suspect that whoever wrote the sweep code was more familiar with an account-based chain, such as Ethereum, than with Bitcoin wallet software. On Ethereum, ranking accounts by balance and sending one transfer per account is natural. The cost of a basic transfer does not depend on how many earlier deposits funded the account. Bitcoin value lives in separate UTXOs, so input selection affects the fee.
@@ -431,7 +431,7 @@ The unresolved set is unevenly distributed:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-missing153-clue-dark.svg">
-  <img src="../images/posts/coldcard-missing153-clue-light.svg" alt="Six search families produce no new matches while the same 153 Wave 1 sources remain unresolved">
+  <img src="../images/posts/coldcard-missing153-clue-light.svg" alt="Eight search families (derivation paths, device histories, added entropy, pad ranges, related wallets, passphrases, 12-word seeds and paper wallets) produce 0 new matches; 153 Wave 1 sources holding 132.94923662 BTC remain unresolved, all built by the same confirmed Wave 1 transaction builder.">
 </picture>
 
 [Download the 153 unresolved Wave 1 source addresses][10] as a CSV file. The file contains only public blockchain data: address, script type, Wave 1 branch, sweep block height, input count, and swept value. Every address in the file was swept during Wave 1. Here, “unresolved” means that no researcher has yet reproduced the affected seed behind the address. Do not send funds to these addresses.
@@ -477,7 +477,7 @@ By about 5:10 PM EDT (21:10 UTC), I had found the broken seed-generation path in
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-july30-timeline-dark.svg">
-  <img src="../images/posts/coldcard-july30-timeline-light.svg" alt="Timeline from the July 29 drain through the July 30 warnings, Instagibbs device test, and GPU reproduction of a stolen private key">
+  <img src="../images/posts/coldcard-july30-timeline-light.svg" alt="Timeline from the 9:10 PM EDT July 29 drain through the July 30 balance check, firmware finding, Coinkite contact, Mk2/Mk3 warnings and Instagibbs' Mk3 test, to the 7:46 PM EDT GPU match that reproduced a stolen key.">
 </picture>
 
 At 7:46 PM EDT (23:46 UTC), I ran the weak RNG model on GPUs and compared the generated keys with addresses from the theft. [The search reproduced a private key for one of the stolen addresses][16], and a second match followed. This was the first public empirical link between the firmware defect and the theft itself. The Wave 1 work in this article grew from that first investigation.

@@ -52,7 +52,7 @@ Wave 1 contains 1,195 traceable source addresses and 1,082.65318922 BTC. Reconst
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-wave1-coverage-dark.svg">
-  <img src="../images/posts/coldcard-wave1-coverage-light.svg" alt="Recovered and unresolved Wave 1 source addresses and bitcoin value by branch">
+  <img src="../images/posts/coldcard-wave1-coverage-light.svg" alt="153 of 1,195 traceable Wave 1 source addresses remain unresolved. Bars split each branch into recovered and unresolved sources: Original 500 476 of 500, Holding 2 415 of 491, Holding 3 151 of 204; recovered sources hold 949.70395260 BTC (87.72% of Wave 1 value) and unresolved sources hold 132.94923662 BTC.">
 </picture>
 
 The remaining 153 sources hold 132.94923662 BTC. Holding 3 has most of that value: 67.13366772 BTC in 53 sources.
@@ -61,7 +61,7 @@ Of these sources, 149 use native SegWit and four use wrapped SegWit. Their theft
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/coldcard-missing153-clue-dark.svg">
-  <img src="../images/posts/coldcard-missing153-clue-light.svg" alt="Eight search families produce no new matches while the same 153 Wave 1 sources remain unresolved">
+  <img src="../images/posts/coldcard-missing153-clue-light.svg" alt="Eight search families (derivation paths, device histories, added entropy, pad ranges, related wallets, passphrases, 12-word seeds and paper wallets) produce 0 new matches; 153 Wave 1 sources holding 132.94923662 BTC remain unresolved, all built by the same confirmed Wave 1 transaction builder.">
 </picture>
 
 [The public CSV][3] contains the 153 addresses, their script types, Wave 1 branches, sweep heights, input counts, and swept values. Here, “unresolved” means that none of the recovered seeds produced the source address on the paths I tested. The transactions and addresses themselves are not in doubt.

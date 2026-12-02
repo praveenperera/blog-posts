@@ -17,7 +17,7 @@ My rule from the start was that speed doesn't count unless the answers match TLC
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-speedup-dark.svg">
-  <img src="../images/posts/warpspec-speedup-light.svg" alt="PaxosCommit RM = 3 search time comparison: TLC 4 hours 40 minutes, tla-mc 1 hour 31 minutes, warpspec CPU 74.9 seconds, warpspec RTX 5090 3.65 seconds (4,600x faster than TLC), plus EWD998 and LamportMutex speedups">
+  <img src="../images/posts/warpspec-speedup-light.svg" alt="warpspec is 4,600× faster than TLC on PaxosCommit RM = 3: TLC on 24 workers 4 h 40 min, tla-mc on 24 cores 1 h 31 min, warpspec on 24 CPU threads 74.9 s, warpspec on an RTX 5090 3.65 s, on a linear scale; EWD998 is 3,318× and LamportMutex 3,856× faster than TLC.">
 </picture>
 
 | Model | Distinct states | TLC (24 workers) | Generated CPU (24 threads) | RTX 5090 |
@@ -72,7 +72,7 @@ warpspec gives up checking every TLA+ spec so each state fits in a fixed number 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-bit-packing-dark.svg">
-  <img src="../images/posts/warpspec-bit-packing-light.svg" alt="Comparison of TLC and tla-mc dynamic value trees (27,800 instructions per state on PaxosCommit RM = 2) against warpspec's 3-word bit-packed array (284 instructions per state, 24 bytes total)">
+  <img src="../images/posts/warpspec-bit-packing-light.svg" alt="warpspec's bit-packed state runs 88× fewer instructions than a dynamic value tree on PaxosCommit RM = 2. tla-mc uses 27,800 instructions per state and 26.9 s, mostly hashing (31.9%), set membership (18.8%), building values (18%) and checking PCTypeOK (15.0%). warpspec uses 284 instructions per state and about 0.5 s, with the whole state in three 64-bit words: msgs fills words 0 and 1 and the start of word 2, followed by rm, aState and padding.">
 </picture>
 
 ## Packing a spec into fixed integers
@@ -191,7 +191,7 @@ The fix was to split each step in two and funnel every next state through one sh
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-gpu-kernel-dark.svg">
-  <img src="../images/posts/warpspec-gpu-kernel-light.svg" alt="Comparison of the per-action GPU kernel (3.6x over 24 CPU cores, 95% stalled on instruction fetch) against the bitmask plus single output path kernel (26.9x over 24 CPU cores) on LamportMutex">
+  <img src="../images/posts/warpspec-gpu-kernel-light.svg" alt="Restructuring the GPU kernel made LamportMutex 7.4× faster on an RTX 5090. Copying the guard, build, hash, CAS insert, invariant and append code into each of the 28 actions took 4.21 s (3.6× over 24 CPU cores), with about 95% of cycles stalled on instruction fetch. Checking enabled actions into a bitmask, then building each next state and sending it through one hash, insert and append path, took 0.568 s (26.9× over 24 CPU cores).">
 </picture>
 
 ```rust
@@ -247,7 +247,7 @@ Every part of warpspec is Rust: the generator, the generated models, the CPU dri
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-architecture-dark.svg">
-  <img src="../images/posts/warpspec-architecture-light.svg" alt="warpspec pipeline showing a TLA+ spec compiled by tla-gpu-gen into one no_std Rust file that drives both the multi-core CPU host (with liveness and counterexample trace replay) and cuda-oxide GPU PTX kernels through trait Sink">
+  <img src="../images/posts/warpspec-architecture-light.svg" alt="warpspec pipeline: a TLA+ spec and .cfg go through tla-gpu-gen into one no_std Rust file, which drives both a multi-core CPU driver (liveness, TLC-format traces) and cuda-oxide CUDA kernels.">
 </picture>
 
 The generator outputs Rust source and lets `rustc` and LLVM handle type checking, inlining, and register allocation. I didn't have to write separate backends for x86 and PTX.

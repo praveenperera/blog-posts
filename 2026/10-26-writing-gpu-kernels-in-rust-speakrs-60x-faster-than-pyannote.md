@@ -39,7 +39,7 @@ Every run covers the full datasets: 216 VoxConverse dev files and 44 Earnings-21
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/speakrs-hours-grid-dark.svg">
-  <img src="../images/posts/speakrs-hours-grid-light.svg" alt="In the 38 minutes pyannote takes for the 20.3 hours of VoxConverse dev on an RTX 4090, speakrs on ONNX Runtime gets through 1.9 passes, or 38 hours of audio, and speakrs on its Rust kernels gets through 60 passes, or 1,223 hours.">
+  <img src="../images/posts/speakrs-hours-grid-light.svg" alt="In the 38 minutes pyannote takes for the 20.3 hours of VoxConverse dev on an RTX 4090, speakrs diarizes 1,223 hours of audio on its Rust kernels. Each square is one 20.3-hour pass: pyannote 1 square (20 h), speakrs on ONNX Runtime 1.9 (38 h), speakrs on Rust kernels 60 (1,223 h).">
 </picture>
 
 | Dataset | Mode | pyannote | Before cuda-oxide | After cuda-oxide | RTFx, pyannote / before / after | vs before | vs pyannote | DER, speakrs / pyannote |
@@ -53,7 +53,7 @@ speakrs DER didn't change from before cuda-oxide to after. RTFx is audio length 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/speakrs-one-hour-dark.svg">
-  <img src="../images/posts/speakrs-one-hour-light.svg" alt="Wall time for one hour of audio on an RTX 4090: pyannote 1 minute 53 seconds, speakrs on ONNX Runtime 1 minute 1 second, speakrs on its Rust kernels 1.9 seconds.">
+  <img src="../images/posts/speakrs-one-hour-light.svg" alt="One hour of audio takes 1.9 s on speakrs's Rust kernels on an RTX 4090, against 1 min 53 s for pyannote (32× real time) and 1 min 1 s for speakrs on ONNX Runtime (59×); speakrs on Rust kernels runs at 1912×.">
 </picture>
 
 I also ran all eight benchmark datasets on that RTX 4090 and on an RTX 5090. DER is the same on both GPUs:
@@ -77,7 +77,7 @@ The work landed as a stack of pull requests over about three weeks. Each was mea
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/speakrs-pipeline-dark.svg">
-  <img src="../images/posts/speakrs-pipeline-light.svg" alt="The speakrs pipeline. On the CPU: decode the audio and cut 10-second windows. On the GPU: segmentation with SincNet, a BiLSTM and linear layers. On the CPU: powerset decoding into speaker masks. On the GPU: an FFT filterbank, the ResNet34 trunk and stats pooling for embeddings. On the CPU: PLDA, AHC and VBx clustering, then the RTTM. PRs 54, 57 and 44 overlap the CPU work with the GPU.">
+  <img src="../images/posts/speakrs-pipeline-light.svg" alt="The speakrs pipeline in a CPU lane and a GPU lane: audio in, speaker masks, clustering (PLDA, AHC, VBx) and the RTTM run on the CPU; segmentation and embeddings, the two neural models, run on the GPU. PRs #54, #57 and #44 overlap the CPU work with the GPU.">
 </picture>
 
 | Step | What changed | Measured gain | Where |
@@ -157,7 +157,7 @@ With every kernel area and architecture compiled in, the packaged crate reached 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/speakrs-kernel-shipping-dark.svg">
-  <img src="../images/posts/speakrs-kernel-shipping-light.svg" alt="Kernels are written as Rust functions with cuda-oxide on nightly, built offline into PTX and cubins for sm_75 to sm_120, committed in one crate per tier with a CI staleness check, and embedded at compile time on stable Rust. cuda-rtx20 pulls in speakrs-ptx-sm75; cuda-rtx30, cuda-rtx40, cuda-a100 and cuda-sm90 add speakrs-ptx-sm80; cuda-rtx50 and cuda pull in all three, and cuda adds cuDNN and cuBLAS as a fallback.">
+  <img src="../images/posts/speakrs-kernel-shipping-light.svg" alt="Kernels are written as #[kernel] Rust functions with cuda-oxide on a pinned nightly, built offline into PTX and cubins for sm_75, 80, 86, 89, 90 and 120, committed in one crate per tier with a CI staleness check, and embedded at compile time on stable Rust. cuda-rtx20 pulls in speakrs-ptx-sm75; cuda-rtx30, cuda-rtx40, cuda-a100 and cuda-sm90 add speakrs-ptx-sm80; cuda-rtx50 and cuda pull in all three, and cuda adds cuDNN and cuBLAS as a fallback.">
 </picture>
 
 The plain `cuda` feature keeps cuDNN and cuBLAS as a fallback for a layer without a speakrs kernel. Since [#43](https://github.com/avencera/speakrs/pull/43), every layer has a kernel on the GPUs I've tested, so the libraries don't load there either.

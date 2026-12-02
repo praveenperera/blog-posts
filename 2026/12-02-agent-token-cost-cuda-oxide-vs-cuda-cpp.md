@@ -32,7 +32,7 @@ The agents wrote every kernel. I wrote the tasks: the specs, the reference kerne
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/cuda-oxide-cost-split-dark.svg">
-  <img src="../images/posts/cuda-oxide-cost-split-light.svg" alt="Mean cost per run for four kernel tasks. Making the kernel cost $0.72 in C++ against $0.77 in cuda-oxide for three small kernels, $0.99 against $1.19 for eight ViT kernels, $0.58 against $0.47 for window attention, and $3.68 against $4.03 for window attention 10% faster than the reference. cuda-oxide adds a learning cost on top of each: $0.61, $0.70, $0.76 and $1.44.">
+  <img src="../images/posts/cuda-oxide-cost-split-light.svg" alt="Mean cost per session, CUDA C++ against cuda-oxide, split into making the kernel and learning the API. 3 small kernels: $0.72 against $1.38 ($0.77 making + $0.61 learning); 8 ViT kernels: $1.02 ($0.99 + $0.03) against $1.89 ($1.19 + $0.70); window attention: $0.61 ($0.58 + $0.03) against $1.23 ($0.47 + $0.76); window attention 10% faster: $3.73 ($3.68 + $0.05) against $5.47 ($4.03 + $1.44).">
 </picture>
 
 | Task | Runs per language | C++ total | C++ making | cuda-oxide total | cuda-oxide making | cuda-oxide learning |
@@ -65,7 +65,7 @@ I re-timed every final kernel together in one GPU session, three rounds each, so
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/cuda-oxide-kernel-speed-dark.svg">
-  <img src="../images/posts/cuda-oxide-kernel-speed-light.svg" alt="Kernel time over the reference's time, lower is faster: 0.988 for C++ and 0.985 for cuda-oxide on the eight ViT kernels, 0.980 and 0.993 on window attention, 0.824 and 0.828 on window attention 10% faster.">
+  <img src="../images/posts/cuda-oxide-kernel-speed-light.svg" alt="Kernel time over the reference's time on an RTX 5090, lower is faster, with the reference marked at 1.00×: 0.988× for CUDA C++ and 0.985× for cuda-oxide on the eight ViT kernels, 0.980× and 0.993× on window attention, and 0.824× and 0.828× on window attention 10% faster.">
 </picture>
 
 The attention kernels are where I expected the languages to separate. They use the hardware features the simpler kernels never touch: tensor-core `mma.sync`, `ldmatrix`, async copies and swizzled shared memory. They didn't separate. Both languages produced the FlashAttention-2 design with no stack frames, and the cuda-oxide kernels did all of it with cuda-oxide's own intrinsics and no inline PTX.
