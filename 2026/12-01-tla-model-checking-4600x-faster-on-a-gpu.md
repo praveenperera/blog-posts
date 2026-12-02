@@ -42,6 +42,7 @@ CPU and GPU times are search time; TLC's are its reported totals. I didn't run T
 - [Testing against real specs](#testing-against-real-specs)
 - [When to use something else](#when-to-use-something-else)
 - [Trying it](#trying-it)
+- [What's next](#whats-next)
 
 ## Why TLC is slow
 
@@ -241,7 +242,16 @@ cargo run --release --manifest-path host/Cargo.toml --features gpu -- gen-gpu-bf
 
 [docs/architecture.md][6] covers the compiler, traces, and PTX builds, and [docs/benchmarks.md][7] has all the benchmark runs and reproduction commands.
 
-Next, I want to replace `tla-mc`'s parser so coverage matches SANY without needing Java, infer types without requiring `TypeOK`, add a batched RAM/NVMe spill tier to get past 32 GB of VRAM, and move liveness checking onto the GPU.
+## What's next
+
+Most of the limitations above are on my list:
+
+- Replace `tla-mc`'s parser, either with SANY or with a Rust parser tested against SANY for full parity, so warpspec stays zero-Java by default.
+- Infer variable types and integer bounds automatically so specs don't need a `TypeOK` invariant, and support `VIEW` and stateful parameterized `INSTANCE` (modules with variables).
+- Check models that don't fit in 32 GB of VRAM. Random writes over PCIe are far too slow for a hash table, so getting to 5 or 10 billion states on one workstation GPU needs a batched spill tier to host RAM and NVMe.
+- Move fairness and temporal liveness checking onto the GPU, so big models don't have to fall back to safety-only there.
+- Add a remote backend that sends GPU checks to a hosted GPU runner, so you can run billion-state checks from a laptop without an NVIDIA card.
+- Plug warpspec into FuzzTLA as a third independent checker alongside TLC and Apalache.
 
 [1]: https://github.com/praveenperera/warpspec
 [2]: https://github.com/ddalton/tla-mc
