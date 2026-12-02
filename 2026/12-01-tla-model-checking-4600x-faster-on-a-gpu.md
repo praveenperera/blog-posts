@@ -9,6 +9,11 @@ I've been looking for workloads outside AI where a single desktop GPU makes a re
 
 My rule from the start was that speed doesn't count unless the answers match TLC. For every model TLC finished, warpspec reports the exact same number of distinct states, generated states, and search depth.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-speedup-dark.svg">
+  <img src="../images/posts/warpspec-speedup-light.svg" alt="PaxosCommit RM = 3 search time comparison: TLC 4 hours 40 minutes, tla-mc 1 hour 31 minutes, warpspec CPU 74.9 seconds, warpspec RTX 5090 3.65 seconds (4,600x faster than TLC), plus EWD998 and LamportMutex speedups">
+</picture>
+
 | Model | Distinct states | TLC (24 workers) | Generated CPU (24 threads) | RTX 5090 |
 | ----- | --------------: | ---------------: | -------------------------: | -------: |
 | EWD998, N = 4 | 248,006,200 | 401.5 s | 5.93 s | 0.121 s |
@@ -58,6 +63,11 @@ Here's where tla-mc's instructions went (inclusive, so the rows overlap):
 Memory allocation is 8.3% of the total and sits mostly inside the value-building work. There's no single slow function you could patch away. PaxosCommit's `msgs` variable is a set of records that grows as the protocol runs, so hashing, membership checks, and copying all get slower as it grows. A bitset does each of those in a few CPU instructions.
 
 warpspec gives up checking every TLA+ spec so each state fits in a fixed number of 64-bit integers.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-bit-packing-dark.svg">
+  <img src="../images/posts/warpspec-bit-packing-light.svg" alt="Comparison of TLC and tla-mc dynamic value trees (27,800 instructions per state on PaxosCommit RM = 2) against warpspec's 3-word bit-packed array (284 instructions per state, 24 bytes total)">
+</picture>
 
 ## Packing a spec into fixed integers
 
@@ -163,6 +173,11 @@ The first LamportMutex kernel ran the hash, table-insert, and append code direct
 
 The fix was to split each step in two and funnel every next state through one shared output path. First, each thread checks which actions can fire and packs the results into a bitmask. Then it loops over the set bits, builds each next state in registers, and passes it to a single piece of code that hashes and stores it. That's the shape the generator writes:
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-gpu-kernel-dark.svg">
+  <img src="../images/posts/warpspec-gpu-kernel-light.svg" alt="Comparison of the per-action GPU kernel (3.6x over 24 CPU cores, 95% stalled on instruction fetch) against the bitmask plus single output path kernel (26.9x over 24 CPU cores) on LamportMutex">
+</picture>
+
 ```rust
 pub fn successors<S: Sink>(s: &State, p: &Params, sink: &mut S) -> u32 {
     let m = enabled(s);
@@ -213,6 +228,11 @@ How much this layout matters depends on the GPU. On PaxosCommit RM = 3, the per-
 ## Why Rust and cuda-oxide
 
 Every part of warpspec is Rust: the generator, the generated models, the CPU driver, and the GPU kernels. The biggest win is that each model exists once.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-architecture-dark.svg">
+  <img src="../images/posts/warpspec-architecture-light.svg" alt="warpspec pipeline showing a TLA+ spec compiled by tla-gpu-gen into one no_std Rust file that drives both the multi-core CPU host (with liveness and counterexample trace replay) and cuda-oxide GPU PTX kernels through trait Sink">
+</picture>
 
 The generator outputs Rust source and lets `rustc` and LLVM handle type checking, inlining, and register allocation. I didn't have to write separate backends for x86 and PTX.
 
