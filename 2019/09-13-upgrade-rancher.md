@@ -3,6 +3,12 @@ title: Backup and Upgrade Rancher
 author: Praveen Perera
 tags: dev-ops, digital-ocean, rancher, cheatsheet
 description: In this tutorial I will be showing you how to backup and upgrade your version of rancher to the latest stable version
+twitter:
+  image: https://praveenperera.com/images/posts/rancher-upgrade-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Back up and upgrade Rancher: stop the container, create a rancher-data volume container, then pull the new image"
+  card: summary_large_image
 ---
 
 ## Instructions

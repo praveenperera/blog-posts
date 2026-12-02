@@ -4,6 +4,12 @@ author: Praveen Perera
 tags: kubernetes, cheatsheet, dev-ops, digital-ocean, rancher, rancher-on-doks
 description: In this tutorial I will show you how to provision a loadbalancer DigitalOcean managed Kubernetes cluster
 updated_at: 2020-05-14
+twitter:
+  image: https://praveenperera.com/images/posts/doks-loadbalancer-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "A DigitalOcean load balancer with NGINX Ingress, provisioned with one kubectl apply of the ingress-nginx DigitalOcean manifest"
+  card: summary_large_image
 ---
 
 ## Instructions

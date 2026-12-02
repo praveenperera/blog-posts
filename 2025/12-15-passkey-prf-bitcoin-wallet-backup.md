@@ -5,10 +5,10 @@ tags: bitcoin, security, passkeys, webauthn, prf, cove
 description: A proposal for cross-platform Bitcoin wallet backup using WebAuthn PRF, no passwords, no server trust
 updated_at: 2025-12-19
 twitter:
-  image: https://praveenperera.com/images/posts/passkey-prf-architecture-dark.jpg
-  image:width: "1500"
-  image:height: "720"
-  image:alt: Architecture diagram showing passkey PRF flow for Bitcoin wallet backup
+  image: https://praveenperera.com/images/posts/passkey-prf-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Back up a Bitcoin wallet with a passkey. Phoenix, Kraken and Bull Bitcoin each miss at least one of end-to-end encryption, cross-platform, multi-wallet and no server; CSPP meets all four"
   card: summary_large_image
 ---
 

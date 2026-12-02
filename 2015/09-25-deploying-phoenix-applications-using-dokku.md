@@ -3,6 +3,12 @@ title: Complete Guide to Deploying Phoenix Applications using Dokku 0.4.0
 author: Praveen Perera
 tags: phoenix, dev-ops, tutorials
 description: This is a complete guide on how to deploy a phoenix application to a VPS using Dokku 0.4.0. Dokku is built on docker and allows you to deploy apps using a heroku like workflow.
+twitter:
+  image: https://praveenperera.com/images/posts/phoenix-dokku-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Deploy Phoenix with git push, using Dokku 0.4: dokku postgres:create, postgres:link, config:set, git push dokku master and mix ecto.migrate"
+  card: summary_large_image
 ---
 
 This is a complete guide on how to deploy a phoenix application to a VPS using Dokku 0.4.0. Dokku is built on docker and allows you to deploy apps using a heroku like workflow.

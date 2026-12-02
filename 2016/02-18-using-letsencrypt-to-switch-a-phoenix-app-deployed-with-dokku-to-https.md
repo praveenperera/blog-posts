@@ -3,6 +3,12 @@ title: Using LetsEncrypt to Switch a Phoenix App Deployed with Dokku to HTTPS
 author: Praveen Perera
 tags: phoenix, dev-ops, tutorials, elixir
 description: Do you have a Phoenix application deployed using Dokku? Then you have can switch to using HTTPS in less than 5 minutes.
+twitter:
+  image: https://praveenperera.com/images/posts/dokku-letsencrypt-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "HTTPS for a Dokku app in under 5 minutes: install the dokku-letsencrypt plugin, set your email, then run dokku letsencrypt"
+  card: summary_large_image
 ---
 
 Do you have a [Phoenix application deployed using Dokku](deploying-phoenix-applications-using-dokku/)? Then you have can switch to using HTTPS in less than 5 minutes.

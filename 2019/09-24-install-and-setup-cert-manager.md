@@ -4,7 +4,10 @@ author: Praveen Perera
 tags: kubernetes, cheatsheet, dev-ops, digital-ocean, rancher, rancher-on-doks
 description: In this tutorial I will show you how to install cert-manager to your Kubernetes cluster
 twitter:
-  image: https://praveenperera.com/images/posts/install_cert_manager.jpg
+  image: https://praveenperera.com/images/posts/cert-manager-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Automatic SSL with cert-manager: a letsencrypt-prod ClusterIssuer using a Cloudflare DNS challenge"
   card: summary_large_image
 ---
 

@@ -3,6 +3,12 @@ title: Create a Kubernetes Cluster on DigitalOcean and Import into Rancher
 author: Praveen Perera
 tags: kubernetes, cheatsheet, dev-ops, digital-ocean, rancher, rancher-on-doks
 description: In this tutorial I will be showing you how to create Kubernetes (K8s) cluster on DigitalOcean managed kubernetes (DOKS). Then I will show you to import it into Rancher
+twitter:
+  image: https://praveenperera.com/images/posts/doks-import-rancher-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Create a DigitalOcean Kubernetes cluster with doctl, then import it into Rancher"
+  card: summary_large_image
 ---
 
 ## Instructions

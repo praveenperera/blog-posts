@@ -4,6 +4,12 @@ author: Praveen Perera
 tags: dev-ops, digital-ocean, rancher, cheatsheet, rancher-on-doks
 description: A tutorial showing you how to install Rancher on DigitalOcean
 updated_at: 2020-08-07
+twitter:
+  image: https://praveenperera.com/images/posts/rancher-install-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Install Rancher on DigitalOcean: install Docker, then run the rancher/rancher:stable container with a LetsEncrypt domain"
+  card: summary_large_image
 ---
 
 ## Instructions

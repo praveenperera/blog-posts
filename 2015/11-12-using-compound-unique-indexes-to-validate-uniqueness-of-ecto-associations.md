@@ -3,6 +3,12 @@ title: Validate Ecto Unique Associations with Compound Indexes
 author: Praveen Perera
 tags: phoenix, ecto, elixir, tutorials
 description: In this short blog post I want to show you how easy it is to use Ecto validations together with PostgreSQL unique indexes to validate the uniqueness of an association.
+twitter:
+  image: https://praveenperera.com/images/posts/ecto-unique-index-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Unique Ecto associations with a compound index: a unique index on reviews user_id and product_id, checked with unique_constraint in the changeset"
+  card: summary_large_image
 ---
 
 In this short blog post I want to show you how easy it is to use Ecto validations together with PostgreSQL unique indexes to validate the uniqueness of an association.

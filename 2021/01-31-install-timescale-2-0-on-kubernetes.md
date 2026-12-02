@@ -4,7 +4,10 @@ author: Praveen Perera
 tags: kubernetes, cheatsheet, dev-ops, timescale, helm, walk-through, tutorial
 description: In this tutorial I will show you how to deploy TimescaleDB 2.0 to a kubernetes cluster using helm 3
 twitter:
-  image: https://praveenperera.com/images/posts/install_timescale.jpg
+  image: https://praveenperera.com/images/posts/timescale-k8s-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Multi-node TimescaleDB 2.0 on Kubernetes, installed with helm install and reached through kubectl port-forward"
   card: summary_large_image
 ---
 

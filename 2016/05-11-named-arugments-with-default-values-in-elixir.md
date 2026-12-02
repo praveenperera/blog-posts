@@ -3,6 +3,12 @@ title: Named Arguments with Default Values in Elixir
 author: Praveen Perera
 tags: elixir, tutorials
 description: Since Ruby 2.0 you can easily have methods that have named parameters with default values. Today I wanted to find the best way to do this in elixir. Below is what I came up with.
+twitter:
+  image: https://praveenperera.com/images/posts/elixir-named-args-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Named arguments with default values in Elixir, using Keyword.merge with a defaults keyword list"
+  card: summary_large_image
 ---
 
 Since Ruby 2.0 you can easily have methods that have named parameters with default values. Today I wanted to find the best way to do this in elixir. Below is what I came up with. In the comments please tell me if you have any suggestions and what your favourite version is.

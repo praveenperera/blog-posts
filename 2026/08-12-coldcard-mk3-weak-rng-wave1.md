@@ -5,10 +5,10 @@ tags: bitcoin, security, coldcard, rng, entropy, forensics
 description: A forensic reconstruction of the 1,082 BTC Coldcard Wave 1 drain, the weak seed path behind it, and the 153 addresses that remain unexplained
 updated_at: 2026-08-14
 twitter:
-  image: https://praveenperera.com/images/posts/coldcard-wave1-heading.png
-  image:width: "3000"
-  image:height: "1200"
-  image:alt: Inside Wave 1, tracing the attacker’s steps through the 1,082 BTC Coldcard drain
+  image: https://praveenperera.com/images/posts/coldcard-wave1-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "Inside Wave 1: 1,042 of 1,195 drained addresses traced to 328 reconstructed seeds, holding 949.70395260 BTC. 153 addresses with 132.94923662 BTC are still unexplained"
   card: summary_large_image
 ---
 
