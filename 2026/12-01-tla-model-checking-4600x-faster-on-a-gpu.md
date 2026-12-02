@@ -11,11 +11,11 @@ twitter:
   card: summary_large_image
 ---
 
-I've been looking for non-AI workloads where a single desktop GPU makes a huge difference, and TLA+ model checking stood out. Checking a distributed protocol spec means walking millions or billions of reachable states, and almost all of that work is parallel.
+I've been looking for non-AI workloads where one desktop GPU makes a big difference, and TLA+ model checking looked like a good fit. Checking a distributed protocol spec means walking through millions or billions of reachable states, and almost all of that work can run in parallel.
 
-So I built [warpspec][1] (Apache-2.0) to see how fast a GPU could actually push it. It compiles a TLA+ spec and its `.cfg` file into a fixed-size, bit-packed `no_std` Rust state machine, then searches the state graph on an NVIDIA GPU or across every core of a CPU. Both targets run the exact same generated code and print TLC-format counterexample traces when something breaks.
+So I built [warpspec][1] (Apache-2.0) to find out how fast a GPU could go. It compiles a TLA+ spec and its `.cfg` file into a fixed-size, bit-packed `no_std` Rust state machine, then searches the state graph on an NVIDIA GPU or on every core of a CPU. Both run the same generated code, and both print TLC-format counterexample traces when a check fails.
 
-My one hard rule was that speed doesn't count unless the answers match TLC. On every model both checkers finish, warpspec reports the exact same distinct states, generated states, and search depth.
+Speed doesn't count for much if the answers are wrong, so I held it to TLC's numbers. On every model both checkers finish, warpspec reports the same distinct states, generated states, and search depth as TLC.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-speedup-dark.svg">
@@ -30,30 +30,30 @@ My one hard rule was that speed doesn't count unless the answers match TLC. On e
 | KeyValueStore `MCKVSSafetyLarge` | 594,616,815 | — | — | 3.93 s |
 | EWD998, N = 4, pending ≤ 5 | 2,127,805,446 | — | — | 3.91 s |
 
-The CPU and GPU columns are search time; TLC's are its reported totals. I didn't run TLC on the last two rows, and they don't fit in RAM on the CPU checker. Full benchmark tables and verification notes are in [docs/benchmarks.md][7].
+The warpspec columns are search time, and the TLC column is TLC's reported total. I didn't run TLC on the last two rows, and they don't fit in RAM for the CPU checker. The full tables and verification notes are in [docs/benchmarks.md][7].
 
 ## Table of Contents
 
 - [Why TLC is slow](#why-tlc-is-slow)
 - [Packing a spec into fixed integers](#packing-a-spec-into-fixed-integers)
-- [Why the obvious GPU kernel was slow](#why-the-obvious-gpu-kernel-was-slow)
-- [Sharing the model between CPU and GPU](#sharing-the-model-between-cpu-and-gpu)
+- [The first GPU kernel was slow](#the-first-gpu-kernel-was-slow)
+- [One model for CPU and GPU](#one-model-for-cpu-and-gpu)
 - [Fitting 2 billion states in 32 GB](#fitting-2-billion-states-in-32-gb)
-- [Traces, liveness, and real-world specs](#traces-liveness-and-real-world-specs)
-- [Limitations](#limitations)
+- [Testing against real specs](#testing-against-real-specs)
+- [When to use something else](#when-to-use-something-else)
 - [Trying it](#trying-it)
 
 ## Why TLC is slow
 
-TLC does a straightforward breadth-first search: start from `Init`, evaluate `Next` on each state, check invariants, store a 64-bit fingerprint in a seen set, and stop when a level finds nothing new.
+TLC does a plain breadth-first search. It starts from `Init`, evaluates `Next` on each state, checks invariants, stores a 64-bit fingerprint in a seen set, and stops when a level turns up nothing new.
 
-The graph search itself barely registers. When I profiled TLC on EWD998, 76% of the time went into computing next states and 22% into hashing and checking the seen set. The state queue was 0.4%.
+The search loop itself is cheap. When I profiled TLC on EWD998, 76% of the time went to computing next states and 22% to hashing and checking the seen set. The state queue was 0.4%.
 
-The real cost is dynamic typing. TLC interprets TLA+ over arbitrary nested sets, records, functions, and sequences. That lets it check almost any spec without asking for types, but it burns a lot of CPU. Faster Rust checkers like [tla-mc][2] (which compiles TLA+ to Rust) and [everystate][10] (a zero-Java Rust interpreter) are much quicker than TLC, though both still keep dynamic value trees underneath.
+Most of the cost is dynamic typing. TLC interprets TLA+ over arbitrary nested sets, records, functions, and sequences. That's why it can check almost any spec without asking you for types, but it burns a lot of CPU doing it. The Rust checkers [tla-mc][2] (which compiles TLA+ to Rust) and [everystate][10] (a zero-Java Rust interpreter) are much faster than TLC, but both still keep dynamic value trees underneath.
 
-On PaxosCommit with `RM = 2` on a single thread, `tla-mc` took 26.9 s, `everystate` took 25.8 s, and warpspec's generated CPU code took about 0.5 s. Under callgrind, `tla-mc` ran ~27,800 instructions per next state compared to 284 for warpspec. Most of that gap comes from walking value trees to hash them, scanning message sets linearly, and allocating copies of records.
+On single-threaded PaxosCommit (`RM = 2`), both `tla-mc` and `everystate` take around 26 seconds, while warpspec's generated CPU code finishes in half a second. Almost all of that gap is walking value trees to hash them, scanning message sets linearly, and allocating copies of records.
 
-To get past that ceiling, warpspec gives up dynamic TLA+ values and packs every state into a fixed array of `u64`s.
+So warpspec drops dynamic TLA+ values and packs every state into a fixed array of `u64`s.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-bit-packing-dark.svg">
@@ -62,7 +62,7 @@ To get past that ceiling, warpspec gives up dynamic TLA+ values and packs every 
 
 ## Packing a spec into fixed integers
 
-The compiler (`tla-gpu-gen`, reusing `tla-mc`'s parser and module loader) evaluates every constant from the `.cfg` file up front, then figures out a fixed type for each variable from `TypeOK` (or by expanding from `Init` and `Next` if there isn't one). Take PaxosCommit's type invariant:
+The compiler, `tla-gpu-gen`, reuses `tla-mc`'s parser and module loader. It evaluates every constant from the `.cfg` file up front, then works out a fixed type for each variable from `TypeOK`, or by expanding from `Init` and `Next` when there isn't one. Here's PaxosCommit's type invariant:
 
 ```tla
 PCTypeOK ==
@@ -73,9 +73,9 @@ PCTypeOK ==
   /\ msgs \in SUBSET Message
 ```
 
-Once the constants are concrete, every type flattens into fixed bit fields. Finite sets become bitsets (one bit per possible member), strings and model values become enums, records and fixed-key functions flatten into individual fields, bounded sequences become a length plus fixed slots, and integers shift to zero and take only as many bits as their range needs. If an integer has no static bound, warpspec reserves a few bits and checks for overflow at runtime so nothing wraps silently.
+Once the constants are filled in, every type flattens into fixed bit fields. Finite sets become bitsets with one bit per possible member. Strings and model values become enums. Records and fixed-key functions flatten into separate fields, and bounded sequences become a length plus fixed slots. Integers shift to start at zero and get only as many bits as their range needs. When an integer has no static bound, warpspec reserves a few bits and checks for overflow at runtime, so nothing wraps silently.
 
-For PaxosCommit with two resource managers, `Message` has 144 possible records. `msgs` becomes a 144-bit bitset, and the entire state packs into three 64-bit integers (24 bytes):
+With two resource managers, PaxosCommit's `Message` has 144 possible records. `msgs` becomes a 144-bit bitset, and the whole state fits in three 64-bit integers (24 bytes):
 
 ```text
 Layout, 3 words:
@@ -90,23 +90,23 @@ Layout, 3 words:
 - word 2 bit 49: aState[r2][a3].mbal: 1 bits
 ```
 
-With three resource managers, it's five words (40 bytes). Adding a message to `msgs` turns into one bitwise OR, and membership is one bitwise AND. Everything constant gets folded away at compile time, leaving plain `no_std` Rust bit math over a `[u64; W]` array with zero allocations.
+With three resource managers it's five words (40 bytes). Adding a message to `msgs` is one bitwise OR, and checking membership is one bitwise AND. Everything constant gets folded away at compile time, so what's left is plain `no_std` Rust doing bit math on a `[u64; W]` array, with no allocations.
 
-Even before touching a GPU, that flat layout makes a huge difference. Running the generated code on 24 CPU cores is 13× to 73× faster than `tla-mc` (74.9 s vs 5,460 s on PaxosCommit `RM = 3`) and 47× to 123× faster than `everystate` on models that fit in memory.
+That layout pays off before a GPU is even involved. On 24 CPU cores, the generated code is 13× to 73× faster than `tla-mc` and 47× to 123× faster than `everystate` on models that fit in memory.
 
-## Why the obvious GPU kernel was slow
+## The first GPU kernel was slow
 
-Before building the compiler, I wrote GPU kernels by hand for EWD998 and LamportMutex using Rust and [cuda-oxide][3] (`NVIDIA/cuda-rust`). I wanted to make sure a GPU could stay well ahead of the exact same compiled code on 24 CPU cores.
+Before writing the compiler, I hand-wrote GPU kernels for EWD998 and LamportMutex in Rust with [cuda-oxide][3]. I wanted to know whether a GPU could stay well ahead of the same compiled code running on 24 CPU cores.
 
-Each GPU thread grabs one state from the current frontier, computes its next states, hashes each one, and tries to insert it into a global hash table with a 64-bit atomic compare-and-swap. If the state is new, it checks the invariants and appends it to the next frontier.
+Each GPU thread takes one state from the current frontier, computes its next states, hashes each one, and tries to insert it into a global hash table with a 64-bit atomic compare-and-swap. If the state is new, the thread checks the invariants and appends it to the next frontier.
 
-On EWD998, the GPU was 48× faster than 24 CPU threads, but that state fit in a single 61-bit integer. LamportMutex was the real test: nested FIFO channels of records, 64 bytes per state. I set a bar before going further: if the GPU couldn't beat 24 CPU cores by at least 10× on LamportMutex, I'd drop the project.
+On EWD998 the GPU was 48× faster than 24 CPU threads, but EWD998's state fits in a single 61-bit integer. LamportMutex is harder: nested FIFO channels of records, 64 bytes per state. Before going further I set a bar. If the GPU couldn't beat 24 CPU cores by at least 10× on LamportMutex, I'd drop the project.
 
-My first LamportMutex kernel put the hash, table insert, and frontier append directly inside each of the 28 action branches, which is the normal way you'd write it on a CPU. It only beat 24 CPU cores by 3.6× to 3.8×.
+My first LamportMutex kernel put the hash, table insert, and frontier append inside each of the 28 action branches, which is how you'd normally write it on a CPU. It beat 24 CPU cores by only 3.6× to 3.8×.
 
-Profiling with Nsight Compute made the reason obvious right away: duplicating that insert path across 28 branches blew out the GPU's instruction cache. Warps were spending ~95% of their time stalled waiting to fetch instructions, with fewer than 4 of 32 threads active on average.
+Nsight Compute showed why. Copying that insert path into 28 branches blew out the GPU's instruction cache. Warps spent ~95% of their time stalled waiting on instruction fetch, and on average fewer than 4 of 32 threads were active.
 
-The fix was splitting each step in two. First, a thread figures out which actions are enabled and packs them into a bitmask. Then it loops over the set bits, builds each next state in registers, and funnels every one through a single shared emit path:
+The fix was to split each step in two. First a thread works out which actions are enabled and packs them into a bitmask. Then it loops over the set bits, builds each next state in registers, and sends every one through a single shared emit path:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-gpu-kernel-dark.svg">
@@ -146,20 +146,20 @@ pub fn successors<S: Sink>(s: &State, p: &Params, sink: &mut S) -> u32 {
 }
 ```
 
-That jumped the hand-written LamportMutex kernel from 4.21 s down to 0.568 s (26.9× over 24 CPU cores). Later, the compiler beat my hand-written version too (0.473 s), mostly because it packed the state into 48 bytes instead of my 64.
+That took the hand-written LamportMutex kernel from 4.21 s to 0.568 s, 26.9× over 24 CPU cores. The compiler later beat my hand-written kernel too (0.473 s), mostly because it packed the state into 48 bytes instead of my 64.
 
-Funny enough, the exact same split made the CPU build 3% slower. And on an NVIDIA L40S, the gap was even wider than on the 5090: PaxosCommit `RM = 3` took 40.23 s with per-action inserts versus 4.80 s with the single output path.
+The same split made the CPU build 3% slower. On an NVIDIA L40S the gap was even wider than on the 5090: PaxosCommit `RM = 3` took 40.23 s with per-action inserts and 4.80 s with the single output path.
 
-## Sharing the model between CPU and GPU
+## One model for CPU and GPU
 
-Writing the whole stack in Rust with [cuda-oxide][3] meant I only had to generate each model once.
+Since the whole stack is Rust, with [cuda-oxide][3] for the kernels, I only had to generate each model once.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/posts/warpspec-architecture-dark.svg">
   <img src="../images/posts/warpspec-architecture-light.svg" alt="warpspec pipeline: a TLA+ spec and .cfg go through tla-gpu-gen into one no_std Rust file, which drives both a multi-core CPU driver (liveness, TLC-format traces) and cuda-oxide CUDA kernels.">
 </picture>
 
-Each generated file is plain `no_std` Rust that pushes next states into a tiny `Sink` trait:
+Each generated file is plain `no_std` Rust that pushes next states into a small `Sink` trait:
 
 ```rust
 pub trait Sink {
@@ -169,46 +169,45 @@ pub trait Sink {
 }
 ```
 
-The CPU driver implements `Sink` with a hash table and a `Vec`; the GPU kernel implements it with atomic compare-and-swap into VRAM. Because Rust monomorphizes `successors` for each sink, there are no virtual calls and everything inlines into one GPU kernel.
+The CPU driver implements `Sink` with a hash table and a `Vec`. The GPU kernel implements it with atomic compare-and-swap into VRAM. Rust monomorphizes `successors` for each sink, so there are no virtual calls and everything inlines into one GPU kernel.
 
-That single-model setup saved a ton of debugging time. I could track down count mismatches against TLC, run callgrind, and test hundreds of specs on CPU with normal Rust tooling. If the GPU ever disagreed with the CPU, I knew the bug was in the GPU driver, not the state machine.
+Having one model saved me a lot of debugging. I could chase count mismatches against TLC, run callgrind, and test hundreds of specs on the CPU with normal Rust tooling. When the GPU disagreed with the CPU, I knew the bug was in the GPU driver and not the state machine.
 
-I reused the same driver-only build setup I used in [speakrs][9]: `cuda-oxide` compiles the Rust kernels to PTX offline, and the host binary loads them via [cudarc][8], so running the prebuilt GPU models only needs stable Rust and an NVIDIA driver, no CUDA toolkit.
+The build setup is the same driver-only one I used in [speakrs][9]. `cuda-oxide` compiles the Rust kernels to PTX offline, and the host binary loads them with [cudarc][8]. Running the prebuilt GPU models only needs stable Rust and an NVIDIA driver, not the CUDA toolkit.
+
+Recording parent pointers would slow down the search, so neither the CPU nor the GPU does it during the main run. When an invariant fails or the model deadlocks, the host replays a bounded breadth-first search on the CPU down to that depth with parent pointers turned on, then decodes the packed integers back into a shortest trace in TLC's format. The trace code never gets compiled into the GPU hot path.
+
+On the CPU, warpspec also checks temporal liveness and fairness (`WF`, `SF`, `[]`, `<>`, `~>`, `ENABLED`, and action properties). The GPU path is safety-only for now, but you can pass `--skip-liveness` to check a liveness spec's safety invariants on the GPU.
 
 ## Fitting 2 billion states in 32 GB
 
-Because the seen-states table and frontier buffers all live in VRAM, GPU memory is the main ceiling.
+The seen-states table and the frontier buffers all live in VRAM, so GPU memory is the main limit.
 
-By default, warpspec uses a flat table of 8-byte slots: lossless reversible hashing when a state fits under 64 bits, and 64-bit fingerprints (like TLC) when it's larger. PaxosCommit `RM = 3` (1.36 billion states) uses about 26.4 GB of the RTX 5090's 32 GB this way.
+By default warpspec uses a flat table of 8-byte slots. States under 64 bits get a lossless reversible hash, and larger ones get a 64-bit fingerprint, like TLC. PaxosCommit `RM = 3` uses about 26.4 GB of the RTX 5090's 32 GB this way.
 
-For bigger state spaces, there's a compact bucketed table that takes about 5.9 bytes per state at 90% full, expanding a BFS level first and inserting in a separate lock-free pass. That's what lets `EWD998, pending ≤ 5` (2.13 billion states, 23.8 billion generated) finish in 3.91 s on one 5090.
+For bigger state spaces there's a compact bucketed table that takes about 5.9 bytes per state at 90% full. It expands a BFS level first, then inserts in a separate lock-free pass, which is how `EWD998, pending ≤ 5` fits over 2.1 billion states on one 5090.
 
-warpspec also supports TLC's `SYMMETRY` option by permuting symmetric IDs and hashing the smallest canonical form. That collapses equivalent states on specs like `KeyValueStore` (`MCKVSSafetyLarge`, 594.6M distinct states in 3.93 s).
+warpspec also supports TLC's `SYMMETRY` option. It permutes symmetric IDs and hashes the smallest canonical form, which collapses equivalent states on specs like `KeyValueStore`.
 
-## Traces, liveness, and real-world specs
+## Testing against real specs
 
-To print counterexample traces without slowing down the search, neither the CPU nor GPU records parent pointers during the main run. If an invariant fails or the model deadlocks, the host replays a bounded CPU breadth-first search down to that depth with parent pointers turned on, then decodes the packed integers back into a TLC-format shortest trace. The GPU hot path never even compiles the trace code.
+Benchmarks on specs I picked myself didn't prove much, so I ran the compiler against all 191 exhaustive-search configs in [tlaplus/Examples][4], with `CommunityModules`, `TLCExt`, and `Randomization` bundled in. warpspec compiles 152 of them and matches TLC v1.8.0 with zero wrong counts or verdicts. It refuses the other 39 at compile time with an error naming the unsupported construct.
 
-On the CPU, warpspec also checks temporal liveness and fairness (`WF`, `SF`, `[]`, `<>`, `~>`, `ENABLED`, and action properties). The GPU path is safety-only for now, though you can pass `--skip-liveness` to check a liveness spec's safety invariants on the GPU.
+I kept PaxosCommit out on purpose. I built the compiler without looking at it, then pointed it at the spec to see what broke. It turned up a few real gaps, like recursive functions inside `LET` and some subtle TLC branch-counting rules, and its `RM = 3` config became the 1.36-billion-state benchmark.
 
-Benchmarking only specs I picked myself felt too easy, so I ran the compiler against all 191 exhaustive-search configs in [tlaplus/Examples][4] (with `CommunityModules`, `TLCExt`, and `Randomization` bundled in). warpspec compiles 152 of them and matches TLC v1.8.0 with zero wrong counts or verdicts. It refuses the other 39 at compile time with an error naming the unsupported construct.
+## When to use something else
 
-PaxosCommit was my held-out test: I built the compiler without looking at it, then pointed it at the spec to see what broke. It shook out a few real gaps (like recursive functions inside `LET` and subtle TLC branch-counting rules), and its `RM = 3` config became the 1.36-billion-state benchmark.
+For general TLA+, use TLC. It handles the whole language, supports `VIEW`, spills to disk, and checks liveness on huge graphs. If you want a fast zero-Java drop-in checker with no compile step, [everystate][10] is great for everyday iteration. [Apalache][5] checks big models symbolically with an SMT solver. There's also earlier GPU model-checking work like GPUexplore 3.0 for SLCO state machines, but I haven't found another GPU checker for TLA+.
 
-## Limitations
+warpspec is for when you want TLC's exact exhaustive check on a model that's too slow to run often, and your state has a fixed shape. The other limits you'll run into:
 
-TLC is still what you want for general TLA+: it handles the whole language, supports `VIEW`, spills to disk, and checks liveness on huge graphs. If you want a fast zero-Java drop-in checker with no compile step, [everystate][10] is great for everyday iteration, and [Apalache][5] tackles big models symbolically with an SMT solver. (There's also prior GPU model-checking work like GPUexplore 3.0 for SLCO state machines, though I haven't found another GPU checker for TLA+.)
-
-warpspec is for when you want TLC's exact exhaustive check on a model that's too slow to run often, and your state has a fixed shape. A few practical limits to know up front:
-
-- Everything has to fit in VRAM (or RAM on CPU), with no disk spill yet.
-- GPU mode is safety-only; liveness and fairness run on CPU.
-- It uses `tla-mc`'s parser instead of SANY and needs fixed types (from `TypeOK` or `Init`). Features like `VIEW`, infinite sets, runtime recursion, and stateful parameterized `INSTANCE` are refused at compile time. If warpspec isn't sure it can match TLC, it errors out instead of guessing.
-- Editing a spec means recompiling Rust. Dependencies are cached after the first ~6 s build and incremental compiles take ~1.5 s on CPU, so it's still much faster than TLC on big models, though TLC or `everystate` will beat it end-to-end on tiny 1-second specs.
+- Everything has to fit in VRAM, or RAM on the CPU. There's no disk spill yet.
+- It uses `tla-mc`'s parser instead of SANY and needs fixed types, from `TypeOK` or `Init`. Features like `VIEW`, infinite sets, runtime recursion, and stateful parameterized `INSTANCE` are refused at compile time. If warpspec isn't sure it can match TLC, it errors out instead of guessing.
+- Changing a spec means recompiling Rust. Dependencies are cached after the first ~6 s build, and incremental compiles take ~1.5 s on CPU. That's still much faster than TLC on big models, but TLC or `everystate` will beat it end to end on tiny 1-second specs.
 
 ## Trying it
 
-The CPU checker runs on Linux (x86_64 and arm64) and macOS (Apple silicon) with no GPU needed. You'll need a Rust toolchain (1.89+) and a C compiler since it compiles each spec to native code under the hood.
+The CPU checker runs on Linux (x86_64 and arm64) and macOS (Apple silicon), no GPU needed. You'll need a Rust toolchain (1.89+) and a C compiler, since it compiles each spec to native code.
 
 ```bash
 npx warpspec check Spec.tla
@@ -230,7 +229,7 @@ Model checking completed. No error has been found.
 The depth of the complete state graph search is 61.
 ```
 
-If you have an NVIDIA GPU (CUDA 12.8+ driver) and `cuda-oxide` installed (`cargo xtask build install-oxide`), `warpspec check` uses the GPU automatically and falls back to all CPU cores otherwise. You can also run the prebuilt benchmarks straight from a checkout (committed PTX targets RTX 50-series / `sm_120`; other architectures need a quick PTX rebuild):
+If you have an NVIDIA GPU (CUDA 12.8+ driver) and `cuda-oxide` installed (`cargo xtask build install-oxide`), `warpspec check` uses the GPU automatically. Otherwise it falls back to all CPU cores. You can also run the prebuilt benchmarks from a checkout. The committed PTX targets RTX 50-series (`sm_120`), and other architectures need a quick PTX rebuild:
 
 ```bash
 git clone https://github.com/praveenperera/warpspec && cd warpspec
@@ -238,9 +237,9 @@ cargo run --release --manifest-path host/Cargo.toml -- gen-cpu-bfs --model ewd99
 cargo run --release --manifest-path host/Cargo.toml --features gpu -- gen-gpu-bfs --model ewd998_n3
 ```
 
-For the full breakdown of how the compiler, traces, and PTX builds work, see [docs/architecture.md][6]. All benchmark runs, `tla-mc`/`everystate` numbers, and reproduction commands are in [docs/benchmarks.md][7].
+[docs/architecture.md][6] covers how the compiler, traces, and PTX builds work. Every benchmark run, the `tla-mc` and `everystate` numbers, and the reproduction commands are in [docs/benchmarks.md][7].
 
-Next up, I want to replace `tla-mc`'s parser so coverage matches SANY without needing Java, infer types automatically without requiring `TypeOK`, add a batched RAM/NVMe spill tier to push past 32 GB of VRAM, and move liveness checking onto the GPU.
+Next, I want to replace `tla-mc`'s parser so coverage matches SANY without needing Java, infer types without requiring `TypeOK`, add a batched RAM/NVMe spill tier to get past 32 GB of VRAM, and move liveness checking onto the GPU.
 
 [1]: https://github.com/praveenperera/warpspec
 [2]: https://github.com/ddalton/tla-mc
