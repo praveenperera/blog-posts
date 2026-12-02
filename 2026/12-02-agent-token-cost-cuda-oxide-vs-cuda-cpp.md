@@ -3,6 +3,12 @@ title: "Does an AI agent spend more writing GPU kernels in Rust? I measured cuda
 author: Praveen Perera
 tags: cuda, rust, cuda-oxide, agents
 description: "What Claude Code spends writing the same GPU kernels in cuda-oxide and CUDA C++: same making cost, same kernel speed, plus a cost to learn cuda-oxide."
+twitter:
+  image: https://praveenperera.com/images/posts/cuda-oxide-agent-cost-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "An agent writes Rust GPU kernels for the same cost as C++, plus $0.60 to $0.90 a session to learn cuda-oxide. Mean cost per session, CUDA C++ against cuda-oxide: 3 small kernels $0.72 vs $1.38, 8 ViT kernels $1.02 vs $1.89, window attention $0.61 vs $1.23, window attention 10% faster $3.73 vs $5.47"
+  card: summary_large_image
 ---
 
 > **Note:** I ran these sessions on November 2, on a cuda-oxide version from before 0.4. cuda-oxide has shipped 0.4 and 0.5 since then, and both bugs below are now fixed. I haven't rerun the tasks, but I expect most of the results to still hold.
