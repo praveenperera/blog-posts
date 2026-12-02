@@ -3,6 +3,12 @@ title: "TLA+ Model Checking 4,600× Faster on a GPU: PaxosCommit in 3.65 Seconds
 author: Praveen Perera
 tags: tla+, formal-methods, model-checking, gpu, cuda, rust
 description: How compiling a TLA+ spec into fixed-size, bit-packed Rust took PaxosCommit from 4 hours 40 minutes in TLC to 3.65 seconds on an RTX 5090, with TLC's exact state counts
+twitter:
+  image: https://praveenperera.com/images/posts/warpspec-4600x-og.png
+  image:width: "2400"
+  image:height: "1260"
+  image:alt: "warpspec is 4,600× faster than TLC on PaxosCommit RM = 3: TLC 4 h 40 min, tla-mc 1 h 31 min, warpspec CPU 74.9 s, warpspec RTX 5090 3.65 s"
+  card: summary_large_image
 ---
 
 I've been looking for workloads outside AI where a single desktop GPU makes a real difference, and TLA+ model checking stood out. Checking a distributed protocol spec means exploring millions or billions of reachable states, and most of that work is parallel. I built [warpspec][1] to test whether putting it on a GPU actually works. It compiles a TLA+ spec and its TLC config into a fixed-size, bit-packed `no_std` Rust state machine, then searches the state graph on an NVIDIA GPU or across every core of a CPU. Both run the exact same generated code, print TLC-format counterexample traces on safety or deadlock failures, and on the CPU check temporal liveness and fairness too. It's Apache-2.0 licensed.
